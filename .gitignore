@@ -17,3 +17,6 @@ local.properties
 
 # El backend tiene su propio repositorio: backend-parkalert
 /backend/
+
+# Notas locales (no se suben)
+NOTAS.md
