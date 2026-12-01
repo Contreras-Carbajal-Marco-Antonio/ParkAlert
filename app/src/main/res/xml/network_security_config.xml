@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    En desarrollo la API corre en tu computadora con HTTP (sin HTTPS).
+    Android bloquea HTTP por defecto, así que aquí se permite.
+    Cuando la API se publique con HTTPS, cambia cleartextTrafficPermitted a "false".
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
