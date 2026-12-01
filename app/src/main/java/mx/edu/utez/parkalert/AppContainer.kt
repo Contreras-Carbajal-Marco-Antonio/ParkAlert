@@ -9,6 +9,7 @@ import mx.edu.utez.parkalert.data.repository.AuthRepository
 import mx.edu.utez.parkalert.data.repository.LocationRepository
 import mx.edu.utez.parkalert.data.repository.ParkingRepository
 import mx.edu.utez.parkalert.data.repository.ReservationRepository
+import mx.edu.utez.parkalert.notifications.ParkAlertNotifier
 import mx.edu.utez.parkalert.workers.WorkScheduler
 
 /** Contenedor de dependencias (inyección manual) compartido por toda la app. */
@@ -36,5 +37,13 @@ class AppContainer(context: Context) {
         apiService = apiService,
         reservationDao = database.reservationDao(),
         parkingRepository = parkingRepository
+    )
+
+    val notifier = ParkAlertNotifier(
+        context = context,
+        preferences = userPreferencesRepository,
+        parkingRepository = parkingRepository,
+        reservationRepository = reservationRepository,
+        locationRepository = locationRepository
     )
 }

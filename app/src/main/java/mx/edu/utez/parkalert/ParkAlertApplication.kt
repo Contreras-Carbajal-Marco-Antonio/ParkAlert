@@ -17,17 +17,26 @@ class ParkAlertApplication : Application() {
     }
 
     private fun createNotificationChannels() {
-        val channel = NotificationChannel(
+        val reservations = NotificationChannel(
             CHANNEL_RESERVATIONS,
-            "Reservas",
+            "Lugares ocupados",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Avisos cuando un conductor reserva uno de tus lugares"
+            description = "Avisos al anfitrión cuando un conductor ocupa uno de sus lugares"
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val nearby = NotificationChannel(
+            CHANNEL_NEARBY,
+            "Lugares cerca de ti",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Avisos al conductor cuando hay estacionamientos libres cerca"
+        }
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannels(listOf(reservations, nearby))
     }
 
     companion object {
         const val CHANNEL_RESERVATIONS = "reservations"
+        const val CHANNEL_NEARBY = "nearby_parkings"
     }
 }

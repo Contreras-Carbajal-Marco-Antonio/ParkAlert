@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.Button
@@ -51,6 +50,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -97,10 +97,13 @@ fun ClientMapScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showMessage = LocalMessenger.current
 
-    // Permiso del sensor GPS: al responder (aceptar o no) se cargan los lugares
+    // Permisos de GPS y notificaciones: al responder (aceptar o no) se cargan los lugares
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { viewModel.refresh() }
+    ) {
+        viewModel.refresh()
+        viewModel.startLocationUpdates()
+    }
 
     // Se pide el permiso solo la primera vez; al regresar a la pantalla solo se actualiza
     var permissionAsked by rememberSaveable { mutableStateOf(false) }
@@ -108,11 +111,21 @@ fun ClientMapScreen(
         if (!permissionAsked) {
             permissionAsked = true
             permissionLauncher.launch(
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    // Para avisar cuando haya lugares libres cerca
+                    Manifest.permission.POST_NOTIFICATIONS
+                )
             )
         } else {
             viewModel.refresh()
         }
+    }
+    // Ubicación en tiempo real solo mientras la pantalla está visible (ahorra batería)
+    LifecycleStartEffect(viewModel) {
+        viewModel.startLocationUpdates()
+        onStopOrDispose { viewModel.stopLocationUpdates() }
     }
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
@@ -222,6 +235,8 @@ fun ClientMapScreen(
                     parkings = uiState.parkings,
                     userLocation = uiState.location,
                     selectedId = uiState.selected?.id,
+                    focusedId = uiState.focusedId,
+                    recenterRequest = uiState.recenterRequest,
                     onParkingClick = viewModel::select,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -238,7 +253,7 @@ fun ClientMapScreen(
                         .align(Alignment.TopEnd)
                         .padding(12.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = Blue600)
+                    Icon(Icons.Default.MyLocation, contentDescription = "Centrar en mi ubicación y actualizar", tint = Blue600)
                 }
 
                 val selected = uiState.selected

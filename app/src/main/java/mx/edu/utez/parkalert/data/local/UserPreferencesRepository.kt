@@ -3,6 +3,7 @@ package mx.edu.utez.parkalert.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -47,6 +48,9 @@ class UserPreferencesRepository(private val context: Context) {
         val CAR_PLATE = stringPreferencesKey("car_plate")
         val BUSINESS_NAME = stringPreferencesKey("business_name")
         val KNOWN_RESERVATIONS = stringSetPreferencesKey("known_reservation_ids")
+        val NOTIFIED_NEARBY = stringSetPreferencesKey("notified_nearby_ids")
+        val LAST_LAT = doublePreferencesKey("last_lat")
+        val LAST_LNG = doublePreferencesKey("last_lng")
     }
 
     val session: Flow<UserSession> = context.dataStore.data.map { prefs ->
@@ -92,6 +96,29 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun saveKnownReservationIds(ids: Set<String>) {
         context.dataStore.edit { prefs -> prefs[Keys.KNOWN_RESERVATIONS] = ids }
+    }
+
+    /** Lugares cercanos de los que ya se avisó al cliente (para no repetir la notificación). */
+    suspend fun notifiedNearbyIds(): Set<String> =
+        context.dataStore.data.first()[Keys.NOTIFIED_NEARBY] ?: emptySet()
+
+    suspend fun saveNotifiedNearbyIds(ids: Set<String>) {
+        context.dataStore.edit { prefs -> prefs[Keys.NOTIFIED_NEARBY] = ids }
+    }
+
+    /** Última ubicación conocida del cliente (la usa la revisión en segundo plano). */
+    suspend fun lastLocation(): Pair<Double, Double>? {
+        val prefs = context.dataStore.data.first()
+        val lat = prefs[Keys.LAST_LAT] ?: return null
+        val lng = prefs[Keys.LAST_LNG] ?: return null
+        return lat to lng
+    }
+
+    suspend fun saveLastLocation(lat: Double, lng: Double) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_LAT] = lat
+            prefs[Keys.LAST_LNG] = lng
+        }
     }
 
     suspend fun clear() {

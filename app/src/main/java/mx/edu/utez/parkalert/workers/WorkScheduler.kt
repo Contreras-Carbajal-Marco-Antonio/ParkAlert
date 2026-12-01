@@ -28,22 +28,26 @@ class WorkScheduler(context: Context) {
             syncRequest
         )
 
-        if (session.isAdmin) {
-            val notificationRequest = PeriodicWorkRequestBuilder<ReservationNotificationWorker>(15, TimeUnit.MINUTES)
-                .setConstraints(networkConstraints)
-                .build()
-            workManager.enqueueUniquePeriodicWork(
-                ReservationNotificationWorker.WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                notificationRequest
-            )
-        } else {
-            workManager.cancelUniqueWork(ReservationNotificationWorker.WORK_NAME)
-        }
+        // Notificaciones para los dos roles (anfitrión: lugares ocupados; cliente: lugares cerca)
+        workManager.cancelUniqueWork(LEGACY_RESERVATIONS_WORK)
+        val notificationRequest = PeriodicWorkRequestBuilder<NotificationWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(networkConstraints)
+            .build()
+        workManager.enqueueUniquePeriodicWork(
+            NotificationWorker.WORK_NAME,
+            ExistingPeriodicWorkPolicy.UPDATE,
+            notificationRequest
+        )
     }
 
     fun cancelAll() {
         workManager.cancelUniqueWork(SyncParkingsWorker.WORK_NAME)
-        workManager.cancelUniqueWork(ReservationNotificationWorker.WORK_NAME)
+        workManager.cancelUniqueWork(NotificationWorker.WORK_NAME)
+        workManager.cancelUniqueWork(LEGACY_RESERVATIONS_WORK)
+    }
+
+    private companion object {
+        /** Nombre del trabajo de versiones anteriores (solo avisaba al anfitrión). */
+        const val LEGACY_RESERVATIONS_WORK = "reservation_notifications"
     }
 }

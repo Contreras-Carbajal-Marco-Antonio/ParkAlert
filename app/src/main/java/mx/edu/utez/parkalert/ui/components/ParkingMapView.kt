@@ -34,6 +34,7 @@ import mx.edu.utez.parkalert.ui.theme.Slate900
 import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.Icon
 import org.maplibre.android.annotations.IconFactory
+import org.maplibre.android.annotations.Marker
 import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -47,12 +48,20 @@ private const val DEFAULT_ZOOM = 15.5
 /**
  * Mapa interactivo (MapLibre) con un marcador por estacionamiento
  * y la ubicación GPS del usuario.
+ *
+ * La cámara sigue al usuario mientras se mueve. Si el usuario arrastra el mapa o toca un lugar,
+ * deja de seguirlo hasta que se pide volver a centrar ([recenterRequest] cambia).
+ *
+ * @param selectedId lugar resaltado en el mapa.
+ * @param focusedId lugar que el usuario tocó; la cámara se mueve hacia él.
  */
 @Composable
 fun ParkingMapView(
     parkings: List<Parking>,
     userLocation: GeoPoint?,
     selectedId: Long?,
+    focusedId: Long?,
+    recenterRequest: Int,
     onParkingClick: (Parking) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -67,7 +76,10 @@ fun ParkingMapView(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleLoaded by remember { mutableStateOf(false) }
     var cameraCentered by remember { mutableStateOf(false) }
+    var followUser by remember { mutableStateOf(true) }
     val markerParkings = remember { mutableMapOf<Long, Parking>() }
+    val parkingMarkers = remember { mutableListOf<Marker>() }
+    var userMarker by remember { mutableStateOf<Marker?>(null) }
 
     // Ciclo de vida del MapView ligado al de la pantalla
     DisposableEffect(lifecycleOwner, mapView) {
@@ -93,6 +105,10 @@ fun ParkingMapView(
     LaunchedEffect(mapView) {
         mapView.getMapAsync { mapLibreMap ->
             mapLibreMap.uiSettings.isCompassEnabled = true
+            // Si el usuario arrastra el mapa, se deja de seguir su ubicación
+            mapLibreMap.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) followUser = false
+            }
             mapLibreMap.setOnMarkerClickListener { marker ->
                 markerParkings[marker.id]?.let { currentOnClick(it) }
                 true
@@ -102,30 +118,45 @@ fun ParkingMapView(
         }
     }
 
-    // Centrar la cámara la primera vez que hay ubicación
-    LaunchedEffect(map, userLocation) {
+    // Primera vez: centrar en el usuario (o en el primer lugar si no hay GPS).
+    // Después, mientras se siga al usuario, la cámara lo acompaña al moverse.
+    LaunchedEffect(map, userLocation, parkings.isEmpty()) {
         val m = map ?: return@LaunchedEffect
-        val target = userLocation ?: parkings.firstOrNull()?.let { GeoPoint(it.lat, it.lng) } ?: return@LaunchedEffect
         if (!cameraCentered) {
+            val target = userLocation ?: parkings.firstOrNull()?.let { GeoPoint(it.lat, it.lng) }
+                ?: return@LaunchedEffect
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(target.lat, target.lng), DEFAULT_ZOOM))
-            cameraCentered = true
+            // Si se centró en un lugar por falta de GPS, se centra en el usuario cuando llegue su ubicación
+            cameraCentered = userLocation != null
+        } else if (followUser && userLocation != null) {
+            m.animateCamera(CameraUpdateFactory.newLatLng(LatLng(userLocation.lat, userLocation.lng)), 600)
         }
     }
 
-    // Llevar la cámara al estacionamiento seleccionado
-    LaunchedEffect(map, selectedId) {
+    // Botón de actualizar: volver a centrar en el usuario y seguirlo de nuevo
+    LaunchedEffect(map, recenterRequest) {
         val m = map ?: return@LaunchedEffect
-        val selected = parkings.firstOrNull { it.id == selectedId } ?: return@LaunchedEffect
-        if (cameraCentered) {
-            m.animateCamera(CameraUpdateFactory.newLatLng(LatLng(selected.lat, selected.lng)), 400)
-        }
+        if (recenterRequest == 0) return@LaunchedEffect
+        followUser = true
+        val location = userLocation ?: return@LaunchedEffect
+        m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lng), DEFAULT_ZOOM), 500)
+        cameraCentered = true
     }
 
-    // Dibujar marcadores cada vez que cambian los datos
-    LaunchedEffect(map, styleLoaded, parkings, userLocation, selectedId) {
+    // Llevar la cámara al lugar que el usuario tocó
+    LaunchedEffect(map, focusedId) {
+        val m = map ?: return@LaunchedEffect
+        val focused = parkings.firstOrNull { it.id == focusedId } ?: return@LaunchedEffect
+        followUser = false
+        m.animateCamera(CameraUpdateFactory.newLatLng(LatLng(focused.lat, focused.lng)), 400)
+    }
+
+    // Marcadores de los estacionamientos: se redibujan solo cuando cambian los lugares o la selección
+    LaunchedEffect(map, styleLoaded, parkings, selectedId) {
         val m = map ?: return@LaunchedEffect
         if (!styleLoaded) return@LaunchedEffect
-        m.clear()
+        parkingMarkers.forEach { m.removeMarker(it) }
+        parkingMarkers.clear()
         markerParkings.clear()
         val iconFactory = IconFactory.getInstance(context)
         parkings.forEach { parking ->
@@ -136,15 +167,28 @@ fun ParkingMapView(
                     .title(parking.title)
                     .icon(icon)
             )
+            parkingMarkers += marker
             markerParkings[marker.id] = parking
         }
-        userLocation?.let {
-            m.addMarker(
+    }
+
+    // Punto azul del usuario: se mueve sin redibujar los demás marcadores
+    LaunchedEffect(map, styleLoaded, userLocation) {
+        val m = map ?: return@LaunchedEffect
+        if (!styleLoaded) return@LaunchedEffect
+        val location = userLocation ?: return@LaunchedEffect
+        val position = LatLng(location.lat, location.lng)
+        val marker = userMarker
+        if (marker == null) {
+            userMarker = m.addMarker(
                 MarkerOptions()
-                    .position(LatLng(it.lat, it.lng))
+                    .position(position)
                     .title("Tú estás aquí")
-                    .icon(iconFactory.fromBitmap(userLocationBitmap(context)))
+                    .icon(IconFactory.getInstance(context).fromBitmap(userLocationBitmap(context)))
             )
+        } else {
+            marker.position = position
+            m.updateMarker(marker)
         }
     }
 
