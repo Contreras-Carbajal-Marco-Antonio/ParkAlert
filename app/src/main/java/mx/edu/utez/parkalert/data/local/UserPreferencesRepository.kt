@@ -83,10 +83,19 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun updateVehicle(carModel: String, carPlate: String) {
+    suspend fun updateProfile(
+        name: String,
+        phone: String,
+        carModel: String,
+        carPlate: String,
+        businessName: String
+    ) {
         context.dataStore.edit { prefs ->
+            prefs[Keys.NAME] = name
+            prefs[Keys.PHONE] = phone
             prefs[Keys.CAR_MODEL] = carModel
             prefs[Keys.CAR_PLATE] = carPlate
+            prefs[Keys.BUSINESS_NAME] = businessName
         }
     }
 

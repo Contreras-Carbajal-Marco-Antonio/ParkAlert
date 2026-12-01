@@ -25,9 +25,8 @@ data class ParkingFormUiState(
     val spots: String = "4",
     val price: String = "25",
     val reference: String = "",
+    /** Punto elegido con el pin del mapa (al crear se propone la ubicación GPS). */
     val location: GeoPoint? = null,
-    val isUsingGps: Boolean = false,
-    val isLocating: Boolean = false,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val saved: Boolean = false,
@@ -49,7 +48,7 @@ class ParkingFormViewModel(
     val uiState: StateFlow<ParkingFormUiState> = _uiState.asStateFlow()
 
     init {
-        if (parkingId != null) loadExisting(parkingId) else recalibrateGps()
+        if (parkingId != null) loadExisting(parkingId) else proposeCurrentLocation()
     }
 
     private fun loadExisting(id: Long) {
@@ -96,21 +95,27 @@ class ParkingFormViewModel(
         it.copy(billingType = type, price = price)
     }
 
-    /** Botón "Recalibrar GPS": lee de nuevo el sensor de ubicación. */
-    fun recalibrateGps() {
+    /**
+     * Al publicar uno nuevo se propone la ubicación actual como punto de partida del pin.
+     * Si no hay GPS o permiso, el anfitrión la elige en el mapa.
+     */
+    fun proposeCurrentLocation() {
+        if (_uiState.value.location != null) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLocating = true) }
-            val gps = locationRepository.getCurrentLocation()
-            _uiState.update {
-                it.copy(
-                    isLocating = false,
-                    location = gps ?: it.location ?: LocationRepository.DEFAULT,
-                    isUsingGps = gps != null,
-                    message = if (gps != null) "Ubicación GPS actualizada" else "No se pudo leer el GPS, se usará la ubicación aproximada"
-                )
-            }
+            val gps = locationRepository.getCurrentLocation() ?: return@launch
+            _uiState.update { if (it.location == null) it.copy(location = gps) else it }
         }
     }
+
+    /** Punto donde inicia el selector: lo ya elegido, la última ubicación conocida o la de respaldo. */
+    fun pickerStartPoint(): GeoPoint =
+        _uiState.value.location ?: locationRepository.lastKnown ?: LocationRepository.DEFAULT
+
+    /** Botón "Mi ubicación" del selector. */
+    suspend fun currentLocation(): GeoPoint? = locationRepository.getCurrentLocation()
+
+    /** El anfitrión confirmó el pin en el mapa. */
+    fun onLocationPicked(point: GeoPoint) = _uiState.update { it.copy(location = point) }
 
     fun save() {
         val state = _uiState.value
@@ -121,13 +126,14 @@ class ParkingFormViewModel(
             spots == null || spots !in 1..50 -> "Los lugares deben estar entre 1 y 50"
             price == null || price < 0 -> "Ingresa un precio válido"
             state.reference.isBlank() -> "Agrega una referencia visual"
+            state.location == null -> "Elige la ubicación del estacionamiento en el mapa"
             else -> null
         }
         if (error != null) {
             _uiState.update { it.copy(message = error) }
             return
         }
-        val point = state.location ?: LocationRepository.DEFAULT
+        val point = state.location!!
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }

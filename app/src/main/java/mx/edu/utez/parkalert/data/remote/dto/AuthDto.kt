@@ -44,7 +44,10 @@ data class ResetPasswordRequest(
     @SerializedName("new_password") val newPassword: String
 )
 
-data class UpdateVehicleRequest(
-    @SerializedName("car_model") val carModel: String,
-    @SerializedName("car_plate") val carPlate: String
+data class UpdateProfileRequest(
+    val name: String,
+    val phone: String,
+    @SerializedName("car_model") val carModel: String?,
+    @SerializedName("car_plate") val carPlate: String?,
+    @SerializedName("business_name") val businessName: String?
 )

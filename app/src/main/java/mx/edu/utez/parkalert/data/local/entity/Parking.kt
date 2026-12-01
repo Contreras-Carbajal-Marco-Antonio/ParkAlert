@@ -4,7 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Estacionamiento o espacio publicado (tabla estacionamientos en la API).
+ * Estacionamiento publicado por un anfitrión (tabla estacionamientos en la API).
  * Se guarda en Room como caché local para mostrarlo aunque no haya conexión.
  */
 @Entity(tableName = "parkings")
@@ -13,7 +13,6 @@ data class Parking(
     val ownerId: Long,
     val ownerName: String,
     val title: String,
-    val parkingType: String,          // PRIVADO | CALLE
     val billingType: String,          // GRATIS | POR_HORA | TIEMPO_LIBRE
     val price: Double,
     val totalSpots: Int,
@@ -22,17 +21,10 @@ data class Parking(
     val lat: Double,
     val lng: Double,
     val reference: String,
-    val availabilityLabel: String?,   // "Libre ahora", "En 3 min" (lugares en calle)
     val updatedAt: String?,
     val distanceMeters: Double?
 ) {
-    val isStreet: Boolean get() = parkingType == ParkingType.CALLE
     val isAvailable: Boolean get() = isOpen && availableSpots > 0
-}
-
-object ParkingType {
-    const val PRIVADO = "PRIVADO"
-    const val CALLE = "CALLE"
 }
 
 object BillingType {

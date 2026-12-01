@@ -14,13 +14,14 @@
 ParkAlert es una app Android para encontrar y compartir estacionamiento en tiempo real.
 
 - **Cliente (conductor):** ve en un mapa o en una lista los lugares disponibles cerca de él, ordenados por distancia
-  (GPS). Puede reservar un lugar y publicar un lugar de calle que dejó libre.
+  (GPS) y puede reservar un lugar. Al llegar marca su llegada y al salir libera el cupo.
 - **Anfitrión (dueño de cochera):** publica sus espacios, marca si están libres u ocupados, ajusta los cupos y ve
   a los clientes que van en camino.
 
 La app está hecha en Kotlin con Jetpack Compose y arquitectura MVVM. Usa Room como caché local, Retrofit para
 consumir la API REST y WorkManager para sincronizar y enviar notificaciones. Con el acelerómetro detecta cuando el
-conductor baja del auto. El servidor está en Spring Boot y vive en su propio repositorio:
+conductor estacionado empieza a caminar y le ofrece liberar su lugar. El servidor está en Spring Boot y vive en su
+propio repositorio:
 [backend-parkalert](https://github.com/Contreras-Carbajal-Marco-Antonio/backend-parkalert).
 
 ## Ejecución
@@ -49,9 +50,10 @@ Arranca en `http://localhost:8080` con una base H2 local y los usuarios de prueb
 | POST | `auth/recovery-code` | Enviar al correo el código de recuperación |
 | POST | `auth/verify-code` | Validar el código |
 | PUT | `usuarios/password` | Restablecer la contraseña |
-| PUT | `usuarios/{id}/vehiculo` | Actualizar el auto y las placas |
+| PUT | `usuarios/{id}/perfil` | Actualizar perfil: nombre, teléfono y auto (cliente) o negocio (anfitrión) |
+| PUT | `usuarios/{id}/vehiculo` | Actualizar solo el auto y las placas |
 | GET | `estacionamientos?lat=&lng=` | Lugares disponibles, ordenados por distancia |
-| POST | `estacionamientos` | Publicar una cochera o un lugar en la calle |
+| POST | `estacionamientos` | Publicar un estacionamiento (anfitrión) |
 | GET / PUT / DELETE | `estacionamientos/{id}` | Ver, editar o eliminar un estacionamiento |
 | PUT | `estacionamientos/{id}/estado` | Marcar como libre u ocupado |
 | PUT | `estacionamientos/{id}/cupos` | Cambiar los cupos disponibles |

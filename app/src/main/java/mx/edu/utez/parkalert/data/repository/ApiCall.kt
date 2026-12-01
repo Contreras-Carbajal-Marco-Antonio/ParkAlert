@@ -5,7 +5,6 @@ import kotlinx.coroutines.CancellationException
 import mx.edu.utez.parkalert.data.local.UserSession
 import mx.edu.utez.parkalert.data.local.entity.BillingType
 import mx.edu.utez.parkalert.data.local.entity.Parking
-import mx.edu.utez.parkalert.data.local.entity.ParkingType
 import mx.edu.utez.parkalert.data.local.entity.Reservation
 import mx.edu.utez.parkalert.data.local.entity.ReservationStatus
 import mx.edu.utez.parkalert.data.remote.dto.MessageResponse
@@ -61,7 +60,6 @@ fun ParkingDto.toEntity(fallbackDistance: Double? = null): Parking = Parking(
     ownerId = ownerId,
     ownerName = ownerName.orEmpty(),
     title = title.orEmpty(),
-    parkingType = parkingType ?: ParkingType.PRIVADO,
     billingType = billingType ?: BillingType.POR_HORA,
     price = price ?: 0.0,
     totalSpots = totalSpots ?: 0,
@@ -70,7 +68,6 @@ fun ParkingDto.toEntity(fallbackDistance: Double? = null): Parking = Parking(
     lat = lat ?: 0.0,
     lng = lng ?: 0.0,
     reference = reference.orEmpty(),
-    availabilityLabel = availabilityLabel,
     updatedAt = updatedAt,
     distanceMeters = distanceMeters ?: fallbackDistance
 )

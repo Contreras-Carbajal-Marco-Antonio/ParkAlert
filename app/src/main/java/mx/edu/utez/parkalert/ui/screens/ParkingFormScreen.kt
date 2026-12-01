@@ -1,11 +1,12 @@
 package mx.edu.utez.parkalert.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,27 +15,24 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,17 +42,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mx.edu.utez.parkalert.data.local.entity.BillingType
 import mx.edu.utez.parkalert.ui.components.AppTextField
 import mx.edu.utez.parkalert.ui.components.LocalMessenger
+import mx.edu.utez.parkalert.ui.components.LocationPickerDialog
+import mx.edu.utez.parkalert.ui.components.LocationPreview
 import mx.edu.utez.parkalert.ui.components.PrimaryButton
 import mx.edu.utez.parkalert.ui.components.ScreenHeader
-import mx.edu.utez.parkalert.ui.theme.Blue100
 import mx.edu.utez.parkalert.ui.theme.Blue50
 import mx.edu.utez.parkalert.ui.theme.Blue600
-import mx.edu.utez.parkalert.ui.theme.Blue700
 import mx.edu.utez.parkalert.ui.theme.Emerald50
 import mx.edu.utez.parkalert.ui.theme.Emerald600
 import mx.edu.utez.parkalert.ui.theme.Slate700
 import mx.edu.utez.parkalert.ui.viewmodels.ParkingFormViewModel
-import java.util.Locale
 
 private val billingOptions = listOf(
     BillingType.POR_HORA to "Por Hora",
@@ -62,7 +59,7 @@ private val billingOptions = listOf(
     BillingType.GRATIS to "Gratis"
 )
 
-/** Formulario Publicar (CREATE) / Editar (UPDATE) estacionamiento. */
+/** Formulario para publicar o editar un estacionamiento; la ubicación se elige con un pin en el mapa. */
 @Composable
 fun ParkingFormScreen(
     viewModel: ParkingFormViewModel,
@@ -85,9 +82,36 @@ fun ParkingFormScreen(
         }
     }
 
+    // Permiso de ubicación para proponer el punto inicial del pin
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { viewModel.proposeCurrentLocation() }
+    var permissionAsked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!permissionAsked) {
+            permissionAsked = true
+            locationPermission.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
+        }
+    }
+
     if (uiState.isLoading) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
+    }
+
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+    if (showPicker) {
+        LocationPickerDialog(
+            initial = remember { viewModel.pickerStartPoint() },
+            onLocateMe = viewModel::currentLocation,
+            onConfirm = { point ->
+                viewModel.onLocationPicked(point)
+                showPicker = false
+            },
+            onDismiss = { showPicker = false }
+        )
     }
 
     Column(
@@ -102,43 +126,9 @@ fun ParkingFormScreen(
     ) {
         ScreenHeader(
             title = if (uiState.isEdit) "Editar Estacionamiento" else "Publicar Estacionamiento",
-            subtitle = if (uiState.isEdit) "Actualiza tarifas o capacidad (UPDATE)" else "Nuevo registro en el servidor (CREATE)",
+            subtitle = if (uiState.isEdit) "Actualiza tarifas, capacidad o ubicación" else "Llena los datos y marca la ubicación en el mapa",
             onBack = onNavigateBack
         )
-
-        // Sensor GPS para ubicar la cochera
-        Surface(shape = RoundedCornerShape(18.dp), color = Blue50, border = BorderStroke(1.dp, Blue100)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.MyLocation, contentDescription = null, tint = Blue600, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Coordenadas GPS de cochera", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Blue700)
-                    Text(
-                        uiState.location?.let { String.format(Locale.US, "%.4f, %.4f", it.lat, it.lng) } ?: "Buscando...",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        color = Blue600
-                    )
-                }
-                OutlinedButton(
-                    onClick = viewModel::recalibrateGps,
-                    enabled = !uiState.isLocating,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-                ) {
-                    if (uiState.isLocating) {
-                        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-                    } else {
-                        Text("Recalibrar GPS", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
 
         AppTextField(
             value = uiState.title,
@@ -188,6 +178,12 @@ fun ParkingFormScreen(
                 readOnly = uiState.billingType == BillingType.GRATIS,
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        Column {
+            Text("Ubicación", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Slate700)
+            Spacer(Modifier.size(6.dp))
+            LocationPreview(location = uiState.location, onClick = { showPicker = true })
         }
 
         AppTextField(

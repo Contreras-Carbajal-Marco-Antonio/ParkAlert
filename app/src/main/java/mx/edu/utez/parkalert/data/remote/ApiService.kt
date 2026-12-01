@@ -13,7 +13,7 @@ import mx.edu.utez.parkalert.data.remote.dto.ReservationDto
 import mx.edu.utez.parkalert.data.remote.dto.ReservationStatusRequest
 import mx.edu.utez.parkalert.data.remote.dto.ReserveRequest
 import mx.edu.utez.parkalert.data.remote.dto.ResetPasswordRequest
-import mx.edu.utez.parkalert.data.remote.dto.UpdateVehicleRequest
+import mx.edu.utez.parkalert.data.remote.dto.UpdateProfileRequest
 import mx.edu.utez.parkalert.data.remote.dto.UserDto
 import mx.edu.utez.parkalert.data.remote.dto.VerifyCodeRequest
 import retrofit2.http.Body
@@ -47,10 +47,11 @@ interface ApiService {
     @PUT("usuarios/password")
     suspend fun resetPassword(@Body request: ResetPasswordRequest): MessageResponse
 
-    @PUT("usuarios/{id}/vehiculo")
-    suspend fun updateVehicle(
+    /** Perfil: nombre, teléfono y vehículo. */
+    @PUT("usuarios/{id}/perfil")
+    suspend fun updateProfile(
         @Path("id") userId: Long,
-        @Body request: UpdateVehicleRequest
+        @Body request: UpdateProfileRequest
     ): UserDto
 
     // ---------- Estacionamientos ----------

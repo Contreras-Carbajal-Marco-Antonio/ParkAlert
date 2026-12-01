@@ -23,7 +23,8 @@ object AppViewModelProvider {
         initializer {
             ClientMapViewModel(
                 parkingRepository = container().parkingRepository,
-                locationRepository = container().locationRepository
+                locationRepository = container().locationRepository,
+                reservationRepository = container().reservationRepository
             )
         }
         initializer {
@@ -38,16 +39,11 @@ object AppViewModelProvider {
         initializer {
             ReservationsViewModel(
                 reservationRepository = container().reservationRepository,
-                authRepository = container().authRepository,
                 preferencesRepository = container().userPreferencesRepository
             )
         }
         initializer {
-            ShareStreetViewModel(
-                parkingRepository = container().parkingRepository,
-                locationRepository = container().locationRepository,
-                preferencesRepository = container().userPreferencesRepository
-            )
+            ProfileViewModel(container().authRepository)
         }
         initializer {
             AdminDashboardViewModel(

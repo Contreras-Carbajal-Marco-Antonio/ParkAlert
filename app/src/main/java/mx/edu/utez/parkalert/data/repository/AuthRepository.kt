@@ -12,7 +12,7 @@ import mx.edu.utez.parkalert.data.remote.dto.LoginRequest
 import mx.edu.utez.parkalert.data.remote.dto.RecoveryCodeRequest
 import mx.edu.utez.parkalert.data.remote.dto.RegisterRequest
 import mx.edu.utez.parkalert.data.remote.dto.ResetPasswordRequest
-import mx.edu.utez.parkalert.data.remote.dto.UpdateVehicleRequest
+import mx.edu.utez.parkalert.data.remote.dto.UpdateProfileRequest
 import mx.edu.utez.parkalert.data.remote.dto.UserDto
 import mx.edu.utez.parkalert.data.remote.dto.VerifyCodeRequest
 import mx.edu.utez.parkalert.workers.WorkScheduler
@@ -67,12 +67,32 @@ class AuthRepository(
             apiService.resetPassword(ResetPasswordRequest(email.trim().lowercase(), code.trim(), newPassword))
         }.map { }
 
-    suspend fun updateVehicle(userId: Long, carModel: String, carPlate: String): Result<Unit> =
-        safeApiCall {
-            apiService.updateVehicle(userId, UpdateVehicleRequest(carModel.trim(), carPlate.trim().uppercase()))
-        }.map { user ->
-            preferencesRepository.updateVehicle(user.carModel.orEmpty(), user.carPlate.orEmpty())
+    /** PUT /usuarios/{id}/perfil (nombre, teléfono y vehículo o nombre del negocio). */
+    suspend fun updateProfile(
+        userId: Long,
+        name: String,
+        phone: String,
+        carModel: String,
+        carPlate: String,
+        businessName: String
+    ): Result<Unit> {
+        val request = UpdateProfileRequest(
+            name = name.trim(),
+            phone = phone.trim(),
+            carModel = carModel.trim().ifEmpty { null },
+            carPlate = carPlate.trim().uppercase().ifEmpty { null },
+            businessName = businessName.trim().ifEmpty { null }
+        )
+        return safeApiCall { apiService.updateProfile(userId, request) }.map { user ->
+            preferencesRepository.updateProfile(
+                name = user.name.orEmpty(),
+                phone = user.phone.orEmpty(),
+                carModel = user.carModel.orEmpty(),
+                carPlate = user.carPlate.orEmpty(),
+                businessName = user.businessName.orEmpty()
+            )
         }
+    }
 
     suspend fun logout() {
         workScheduler.cancelAll()

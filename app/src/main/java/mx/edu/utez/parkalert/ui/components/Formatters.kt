@@ -10,9 +10,9 @@ import kotlin.math.roundToInt
 fun formatPrice(price: Double): String =
     if (price % 1.0 == 0.0) price.toInt().toString() else String.format(Locale.US, "%.2f", price)
 
-/** "$25 MXN / hora", "$60 MXN (Tiempo libre)" o "Gratis (Vía pública)". */
+/** "$25 MXN / hora", "$60 MXN (Tiempo libre)" o "Gratis". */
 fun formatBilling(billingType: String, price: Double): String = when {
-    billingType == BillingType.GRATIS || price == 0.0 -> "Gratis (Vía pública)"
+    billingType == BillingType.GRATIS || price == 0.0 -> "Gratis"
     billingType == BillingType.POR_HORA -> "\$${formatPrice(price)} MXN / hora"
     else -> "\$${formatPrice(price)} MXN (Tiempo libre)"
 }
@@ -50,6 +50,5 @@ fun formatRelativeTime(isoDate: String?): String {
     }
 }
 
-/** Para lugares en calle se muestra "Libre ahora" / "En 3 min"; para cocheras, la última actualización. */
-fun Parking.freshnessLabel(): String =
-    availabilityLabel?.takeIf { isStreet && it.isNotBlank() } ?: formatRelativeTime(updatedAt)
+/** Cuándo se actualizó por última vez la disponibilidad del estacionamiento. */
+fun Parking.freshnessLabel(): String = formatRelativeTime(updatedAt)

@@ -12,7 +12,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,15 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import mx.edu.utez.parkalert.data.local.entity.Parking
 import mx.edu.utez.parkalert.data.repository.GeoPoint
 import mx.edu.utez.parkalert.ui.theme.Blue600
-import mx.edu.utez.parkalert.ui.theme.Emerald600
 import mx.edu.utez.parkalert.ui.theme.Slate900
-import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.Icon
 import org.maplibre.android.annotations.IconFactory
 import org.maplibre.android.annotations.Marker
@@ -39,10 +33,7 @@ import org.maplibre.android.annotations.MarkerOptions
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapView
 
-/** Estilo de mapa gratuito (OpenStreetMap vía OpenFreeMap), no requiere API key. */
-private const val MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val DEFAULT_ZOOM = 15.5
 
 /**
@@ -66,13 +57,9 @@ fun ParkingMapView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnClick by rememberUpdatedState(onParkingClick)
 
-    val mapView = remember {
-        MapLibre.getInstance(context)
-        MapView(context).apply { onCreate(null) }
-    }
+    val mapView = rememberMapViewWithLifecycle()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleLoaded by remember { mutableStateOf(false) }
     var cameraCentered by remember { mutableStateOf(false) }
@@ -80,27 +67,6 @@ fun ParkingMapView(
     val markerParkings = remember { mutableMapOf<Long, Parking>() }
     val parkingMarkers = remember { mutableListOf<Marker>() }
     var userMarker by remember { mutableStateOf<Marker?>(null) }
-
-    // Ciclo de vida del MapView ligado al de la pantalla
-    DisposableEffect(lifecycleOwner, mapView) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            val state = lifecycleOwner.lifecycle.currentState
-            if (state.isAtLeast(Lifecycle.State.RESUMED)) mapView.onPause()
-            if (state.isAtLeast(Lifecycle.State.STARTED)) mapView.onStop()
-            mapView.onDestroy()
-        }
-    }
 
     LaunchedEffect(mapView) {
         mapView.getMapAsync { mapLibreMap ->
@@ -199,11 +165,7 @@ fun ParkingMapView(
 // Íconos de los marcadores dibujados con Canvas
 // ---------------------------------------------------------------------
 private fun markerIcon(context: Context, factory: IconFactory, parking: Parking, selected: Boolean): Icon {
-    val color = when {
-        selected -> Slate900
-        parking.isStreet -> Emerald600
-        else -> Blue600
-    }.toArgb()
+    val color = (if (selected) Slate900 else Blue600).toArgb()
     val label = "P  " + formatShortPrice(parking.billingType, parking.price)
     return factory.fromBitmap(pillBitmap(context, label, color))
 }

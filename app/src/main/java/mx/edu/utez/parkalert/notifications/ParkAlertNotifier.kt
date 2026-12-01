@@ -15,7 +15,6 @@ import mx.edu.utez.parkalert.ParkAlertApplication
 import mx.edu.utez.parkalert.R
 import mx.edu.utez.parkalert.data.local.UserPreferencesRepository
 import mx.edu.utez.parkalert.data.local.UserSession
-import mx.edu.utez.parkalert.data.local.entity.Parking
 import mx.edu.utez.parkalert.data.repository.GeoPoint
 import mx.edu.utez.parkalert.data.repository.LocationRepository
 import mx.edu.utez.parkalert.data.repository.ParkingRepository
@@ -107,16 +106,13 @@ class ParkAlertNotifier(
                 tag = TAG_NEARBY,
                 id = 0,
                 title = title,
-                text = "${describe(closest)} a ${formatDistance(distance)}."
+                text = "${closest.title} a ${formatDistance(distance)}."
             )
         }
         // Solo se recuerdan los que siguen cerca y libres: si uno se ocupa y se vuelve a liberar, se avisa otra vez
         preferences.saveNotifiedNearbyIds(nearby.map { (parking, _) -> parking.id.toString() }.toSet())
         return Result.success(Unit)
     }
-
-    private fun describe(parking: Parking): String =
-        if (parking.isStreet) "${parking.title} (calle, gratis)" else parking.title
 
     private fun formatDistance(meters: Float): String =
         if (meters < 1000) "${(meters / 10).roundToInt() * 10} m" else "%.1f km".format(meters / 1000)

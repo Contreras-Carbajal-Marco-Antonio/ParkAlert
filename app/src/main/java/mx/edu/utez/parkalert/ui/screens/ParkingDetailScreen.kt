@@ -256,8 +256,8 @@ private fun DetailHeader(parking: Parking, onNavigateBack: () -> Unit) {
         }
         Column {
             Tag(
-                text = if (parking.isStreet) "ESPACIO EN VÍA PÚBLICA" else "ESTACIONAMIENTO PRIVADO",
-                background = if (parking.isStreet) Emerald500 else Blue600,
+                text = "ESTACIONAMIENTO",
+                background = Blue600,
                 contentColor = Color.White
             )
             Spacer(Modifier.height(4.dp))

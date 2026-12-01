@@ -17,7 +17,7 @@ class ParkAlertLogicTest {
     fun formatBilling_matchesPrototypeLabels() {
         assertEquals("\$25 MXN / hora", formatBilling(BillingType.POR_HORA, 25.0))
         assertEquals("\$60 MXN (Tiempo libre)", formatBilling(BillingType.TIEMPO_LIBRE, 60.0))
-        assertEquals("Gratis (Vía pública)", formatBilling(BillingType.GRATIS, 0.0))
+        assertEquals("Gratis", formatBilling(BillingType.GRATIS, 0.0))
         assertEquals("\$25/h", formatShortPrice(BillingType.POR_HORA, 25.0))
         assertEquals("\$12.50/h", formatShortPrice(BillingType.POR_HORA, 12.5))
     }

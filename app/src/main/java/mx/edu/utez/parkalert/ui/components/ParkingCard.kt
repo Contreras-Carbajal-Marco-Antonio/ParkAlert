@@ -25,20 +25,18 @@ import androidx.compose.ui.unit.sp
 import mx.edu.utez.parkalert.data.local.entity.Parking
 import mx.edu.utez.parkalert.ui.theme.Blue100
 import mx.edu.utez.parkalert.ui.theme.Blue700
-import mx.edu.utez.parkalert.ui.theme.Emerald100
-import mx.edu.utez.parkalert.ui.theme.Emerald800
 import mx.edu.utez.parkalert.ui.theme.Slate100
 import mx.edu.utez.parkalert.ui.theme.Slate200
 import mx.edu.utez.parkalert.ui.theme.Slate400
 import mx.edu.utez.parkalert.ui.theme.Slate500
 
-/** Etiqueta de tarifa: verde para calle gratis, azul para cocheras. */
+/** Etiqueta con la tarifa del estacionamiento. */
 @Composable
 fun BillingTag(parking: Parking) {
     Tag(
         text = formatBilling(parking.billingType, parking.price),
-        background = if (parking.isStreet) Emerald100 else Blue100,
-        contentColor = if (parking.isStreet) Emerald800 else Blue700
+        background = Blue100,
+        contentColor = Blue700
     )
 }
 

@@ -13,7 +13,9 @@ sealed class AppRoutes(val route: String) {
         fun create(parkingId: Long) = "parking_detail/$parkingId"
     }
     data object Reservations : AppRoutes("client_reservations")
-    data object ShareStreet : AppRoutes("share_street")
+
+    // Ambos roles
+    data object Profile : AppRoutes("profile")
 
     // Anfitrión / Administrador
     data object AdminDashboard : AppRoutes("admin_dashboard")

@@ -31,8 +31,8 @@ import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
 import mx.edu.utez.parkalert.AppContainer
 import mx.edu.utez.parkalert.data.local.UserSession
+import mx.edu.utez.parkalert.data.local.entity.ReservationStatus
 import mx.edu.utez.parkalert.ui.components.BottomNavBar
-import mx.edu.utez.parkalert.ui.components.LOGOUT_ITEM_ROUTE
 import mx.edu.utez.parkalert.ui.components.LocalMessenger
 import mx.edu.utez.parkalert.ui.components.adminNavItems
 import mx.edu.utez.parkalert.ui.components.clientNavItems
@@ -42,9 +42,9 @@ import mx.edu.utez.parkalert.ui.screens.ForgotPasswordScreen
 import mx.edu.utez.parkalert.ui.screens.LoginScreen
 import mx.edu.utez.parkalert.ui.screens.ParkingDetailScreen
 import mx.edu.utez.parkalert.ui.screens.ParkingFormScreen
+import mx.edu.utez.parkalert.ui.screens.ProfileScreen
 import mx.edu.utez.parkalert.ui.screens.RegisterScreen
 import mx.edu.utez.parkalert.ui.screens.ReservationsScreen
-import mx.edu.utez.parkalert.ui.screens.ShareStreetScreen
 import mx.edu.utez.parkalert.ui.viewmodels.AppViewModelProvider
 import mx.edu.utez.parkalert.ui.viewmodels.AuthViewModel
 
@@ -102,6 +102,8 @@ fun AppNavGraph(appContainer: AppContainer) {
         appContainer.reservationRepository.observeClientReservations(currentSession.userId)
     }
     val clientReservations by clientReservationsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Reserva en la que el auto ya está estacionado (el acelerómetro ofrece liberarla)
+    val parkedReservationId = clientReservations.firstOrNull { it.status == ReservationStatus.ESTACIONADO }?.id
 
     val logout: () -> Unit = {
         authViewModel.logout {
@@ -124,7 +126,6 @@ fun AppNavGraph(appContainer: AppContainer) {
                 }
                 BottomNavBar(items = items, currentRoute = currentRoute) { item ->
                     when (item.route) {
-                        LOGOUT_ITEM_ROUTE -> logout()
                         AppRoutes.ParkingForm.route -> navController.navigate(AppRoutes.ParkingForm.create()) {
                             launchSingleTop = true
                         }
@@ -173,7 +174,7 @@ fun AppNavGraph(appContainer: AppContainer) {
                     ClientMapScreen(
                         viewModel = viewModel(factory = AppViewModelProvider.Factory),
                         onParkingClick = { id -> navController.navigate(AppRoutes.ParkingDetail.create(id)) },
-                        onShareStreet = { navController.navigate(AppRoutes.ShareStreet.route) }
+                        parkedReservationId = parkedReservationId
                     )
                 }
 
@@ -195,18 +196,15 @@ fun AppNavGraph(appContainer: AppContainer) {
                         viewModel = viewModel(factory = AppViewModelProvider.Factory),
                         onGoToMap = {
                             navController.navigateFromBottomBar(AppRoutes.ClientMap.route, AppRoutes.ClientMap.route)
-                        },
-                        onLogout = logout
+                        }
                     )
                 }
 
-                composable(AppRoutes.ShareStreet.route) {
-                    ShareStreetScreen(
+                // ----------------- Ambos roles -----------------
+                composable(AppRoutes.Profile.route) {
+                    ProfileScreen(
                         viewModel = viewModel(factory = AppViewModelProvider.Factory),
-                        onNavigateBack = { navController.popBackStack() },
-                        onPublished = {
-                            navController.navigateFromBottomBar(AppRoutes.ClientMap.route, AppRoutes.ClientMap.route)
-                        }
+                        onLogout = logout
                     )
                 }
 

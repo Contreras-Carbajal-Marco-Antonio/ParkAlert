@@ -11,7 +11,7 @@ import mx.edu.utez.parkalert.data.local.entity.Reservation
 
 @Database(
     entities = [Parking::class, Reservation::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

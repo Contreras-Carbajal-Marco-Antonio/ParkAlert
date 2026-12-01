@@ -16,13 +16,11 @@ import kotlinx.coroutines.launch
 import mx.edu.utez.parkalert.data.local.UserPreferencesRepository
 import mx.edu.utez.parkalert.data.local.UserSession
 import mx.edu.utez.parkalert.data.local.entity.Reservation
-import mx.edu.utez.parkalert.data.repository.AuthRepository
 import mx.edu.utez.parkalert.data.repository.ReservationRepository
 
 private data class ReservationsStatus(
     val isLoading: Boolean = false,
     val busyReservationId: Long? = null,
-    val isSavingVehicle: Boolean = false,
     val message: String? = null
 )
 
@@ -31,15 +29,13 @@ data class ReservationsUiState(
     val session: UserSession = UserSession(),
     val isLoading: Boolean = false,
     val busyReservationId: Long? = null,
-    val isSavingVehicle: Boolean = false,
     val message: String? = null
 )
 
-/** Pantalla "Mi Reserva": reservas activas del cliente y datos de su vehículo. */
+/** Pantalla "Mi Reserva": reservas activas del cliente. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReservationsViewModel(
     private val reservationRepository: ReservationRepository,
-    private val authRepository: AuthRepository,
     private val preferencesRepository: UserPreferencesRepository
 ) : ViewModel() {
 
@@ -56,7 +52,6 @@ class ReservationsViewModel(
                 session = session,
                 isLoading = s.isLoading,
                 busyReservationId = s.busyReservationId,
-                isSavingVehicle = s.isSavingVehicle,
                 message = s.message
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReservationsUiState())
@@ -89,25 +84,6 @@ class ReservationsViewModel(
             "Reserva cancelada. Cupo devuelto."
         }
         runOnReservation(reservationId, message) { reservationRepository.release(reservationId) }
-    }
-
-    /** PUT /usuarios/{id}/vehiculo */
-    fun updateVehicle(carModel: String, carPlate: String) {
-        if (carModel.isBlank() || carPlate.isBlank()) {
-            status.update { it.copy(message = "Ingresa el modelo y las placas") }
-            return
-        }
-        viewModelScope.launch {
-            status.update { it.copy(isSavingVehicle = true) }
-            val session = preferencesRepository.session.first()
-            val result = authRepository.updateVehicle(session.userId, carModel, carPlate)
-            status.update {
-                it.copy(
-                    isSavingVehicle = false,
-                    message = result.exceptionOrNull()?.message ?: "Datos de vehículo actualizados"
-                )
-            }
-        }
     }
 
     fun messageShown() = status.update { it.copy(message = null) }

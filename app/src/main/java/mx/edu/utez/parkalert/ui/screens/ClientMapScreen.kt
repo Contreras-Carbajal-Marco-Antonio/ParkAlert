@@ -4,9 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,13 +30,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,11 +44,11 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,8 +67,6 @@ import mx.edu.utez.parkalert.ui.components.ParkingCard
 import mx.edu.utez.parkalert.ui.components.ParkingMapView
 import mx.edu.utez.parkalert.ui.components.formatDistance
 import mx.edu.utez.parkalert.ui.components.freshnessLabel
-import mx.edu.utez.parkalert.ui.theme.Amber50
-import mx.edu.utez.parkalert.ui.theme.Amber700
 import mx.edu.utez.parkalert.ui.theme.Blue600
 import mx.edu.utez.parkalert.ui.theme.Emerald50
 import mx.edu.utez.parkalert.ui.theme.Emerald600
@@ -84,7 +76,6 @@ import mx.edu.utez.parkalert.ui.theme.Slate400
 import mx.edu.utez.parkalert.ui.theme.Slate500
 import mx.edu.utez.parkalert.ui.theme.Slate900
 import mx.edu.utez.parkalert.ui.viewmodels.ClientMapViewModel
-import mx.edu.utez.parkalert.ui.viewmodels.ParkingFilter
 import mx.edu.utez.parkalert.ui.viewmodels.ViewMode
 
 /** Pantalla "Explorar" del cliente: mapa o lista de lugares disponibles. */
@@ -92,7 +83,8 @@ import mx.edu.utez.parkalert.ui.viewmodels.ViewMode
 fun ClientMapScreen(
     viewModel: ClientMapViewModel,
     onParkingClick: (Long) -> Unit,
-    onShareStreet: () -> Unit
+    /** Reserva con el auto ya estacionado; solo entonces el acelerómetro ofrece liberar el lugar. */
+    parkedReservationId: Long?
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showMessage = LocalMessenger.current
@@ -134,15 +126,17 @@ fun ClientMapScreen(
         }
     }
 
-    // Sensor ACELERÓMETRO: detecta cuando el conductor empieza a caminar
-    MovementDetector { viewModel.onMovementDetected() }
+    // Sensor ACELERÓMETRO: con el auto estacionado, detecta cuando el conductor empieza a caminar
+    if (parkedReservationId != null) {
+        MovementDetector { viewModel.onMovementDetected() }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Slate100)
     ) {
-        // Encabezado: buscador, cambio Mapa/Lista y filtros
+        // Encabezado: buscador y cambio Mapa/Lista
         Column(
             modifier = Modifier
                 .background(Color.White)
@@ -154,7 +148,7 @@ fun ClientMapScreen(
                 TextField(
                     value = uiState.query,
                     onValueChange = viewModel::setQuery,
-                    placeholder = { Text("Buscar calle, facultad o cochera...", fontSize = 13.sp) },
+                    placeholder = { Text("Buscar estacionamiento o referencia...", fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -184,34 +178,6 @@ fun ClientMapScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterOption("Todos (${uiState.availableCount})", uiState.filter == ParkingFilter.ALL, Blue600) {
-                    viewModel.setFilter(ParkingFilter.ALL)
-                }
-                FilterOption("Calle Gratis", uiState.filter == ParkingFilter.GRATIS, Emerald600) {
-                    viewModel.setFilter(ParkingFilter.GRATIS)
-                }
-                FilterOption("Cocheras", uiState.filter == ParkingFilter.PRIVADO, Blue600) {
-                    viewModel.setFilter(ParkingFilter.PRIVADO)
-                }
-                // Simulación manual del acelerómetro (útil en el emulador)
-                FilterChip(
-                    selected = false,
-                    onClick = viewModel::onMovementDetected,
-                    label = { Text("Sensor Mov.", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                    leadingIcon = { Icon(Icons.Default.Sensors, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = Amber50,
-                        labelColor = Amber700,
-                        iconColor = Amber700
-                    ),
-                    border = BorderStroke(1.dp, Amber700.copy(alpha = 0.3f))
-                )
-            }
         }
 
         if (uiState.isRefreshing) {
@@ -219,12 +185,9 @@ fun ClientMapScreen(
         }
 
         // Alerta inteligente disparada por el acelerómetro
-        AnimatedVisibility(visible = uiState.movementDetected) {
+        AnimatedVisibility(visible = parkedReservationId != null && uiState.movementDetected) {
             MovementBanner(
-                onPublish = {
-                    viewModel.dismissMovement()
-                    onShareStreet()
-                },
+                onRelease = { parkedReservationId?.let(viewModel::releaseSpot) },
                 onDismiss = viewModel::dismissMovement
             )
         }
@@ -240,12 +203,6 @@ fun ClientMapScreen(
                     onParkingClick = viewModel::select,
                     modifier = Modifier.fillMaxSize()
                 )
-                GpsBadge(
-                    usingGps = uiState.isUsingGps,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp)
-                )
                 SmallFloatingActionButton(
                     onClick = viewModel::refresh,
                     containerColor = Color.White,
@@ -257,20 +214,26 @@ fun ClientMapScreen(
                 }
 
                 val selected = uiState.selected
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(12.dp)
-                ) {
-                    if (selected != null) {
-                        SelectedParkingCard(selected, onDetails = { onParkingClick(selected.id) })
-                    } else if (!uiState.isRefreshing) {
-                        EmptyCard("No hay espacios disponibles con ese filtro.")
+                if (!uiState.cardDismissed) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(12.dp)
+                    ) {
+                        if (selected != null) {
+                            SelectedParkingCard(
+                                parking = selected,
+                                onDetails = { onParkingClick(selected.id) },
+                                onClose = viewModel::dismissCard
+                            )
+                        } else if (!uiState.isRefreshing) {
+                            EmptyCard(NO_PARKINGS_MESSAGE)
+                        }
                     }
                 }
             } else {
                 if (uiState.parkings.isEmpty() && !uiState.isRefreshing) {
-                    Box(Modifier.padding(14.dp)) { EmptyCard("No hay espacios disponibles con ese filtro.") }
+                    Box(Modifier.padding(14.dp)) { EmptyCard(NO_PARKINGS_MESSAGE) }
                 } else {
                     LazyColumn(
                         contentPadding = PaddingValues(14.dp),
@@ -287,23 +250,7 @@ fun ClientMapScreen(
 }
 
 @Composable
-private fun FilterOption(label: String, selected: Boolean, color: Color, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = color,
-            selectedLabelColor = Color.White,
-            containerColor = Slate100,
-            labelColor = Slate500
-        ),
-        border = null
-    )
-}
-
-@Composable
-private fun MovementBanner(onPublish: () -> Unit, onDismiss: () -> Unit) {
+private fun MovementBanner(onRelease: () -> Unit, onDismiss: () -> Unit) {
     Row(
         modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -325,50 +272,25 @@ private fun MovementBanner(onPublish: () -> Unit, onDismiss: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text("¡Movimiento detectado!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text("¿Vas a desocupar tu cajón?", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+            Text("¿Ya vas a salir del estacionamiento?", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
         }
         Button(
-            onClick = onPublish,
+            onClick = onRelease,
             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Blue600),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             shape = RoundedCornerShape(10.dp)
-        ) { Text("Publicar", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        ) { Text("Liberar lugar", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         IconButton(onClick = onDismiss) {
             Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
         }
     }
 }
 
-@Composable
-private fun GpsBadge(usingGps: Boolean, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.White)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(if (usingGps) Emerald600 else Amber700)
-        )
-        Spacer(Modifier.width(6.dp))
-        Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(12.dp), tint = Slate500)
-        Spacer(Modifier.width(4.dp))
-        Text(
-            if (usingGps) "GPS Activo" else "Ubicación aproximada",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Slate900
-        )
-    }
-}
+private const val NO_PARKINGS_MESSAGE = "No hay estacionamientos disponibles cerca."
 
-/** Tarjeta inferior con el lugar seleccionado (o el más cercano). */
+/** Tarjeta inferior con el lugar seleccionado (o el más cercano). La X la cierra. */
 @Composable
-private fun SelectedParkingCard(parking: Parking, onDetails: () -> Unit) {
+private fun SelectedParkingCard(parking: Parking, onDetails: () -> Unit, onClose: () -> Unit) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -402,6 +324,16 @@ private fun SelectedParkingCard(parking: Parking, onDetails: () -> Unit) {
                 ) {
                     Text("${parking.availableSpots}/${parking.totalSpots}", fontWeight = FontWeight.ExtraBold, color = Emerald800)
                     Text("libres", fontSize = 10.sp, color = Emerald800)
+                }
+                Spacer(Modifier.width(6.dp))
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Slate100)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Slate500, modifier = Modifier.size(18.dp))
                 }
             }
             Spacer(Modifier.height(10.dp))

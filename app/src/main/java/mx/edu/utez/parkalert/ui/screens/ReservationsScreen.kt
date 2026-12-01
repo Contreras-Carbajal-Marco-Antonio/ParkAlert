@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,8 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,29 +27,22 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import mx.edu.utez.parkalert.data.local.entity.Reservation
 import mx.edu.utez.parkalert.data.local.entity.ReservationStatus
-import mx.edu.utez.parkalert.ui.components.AppTextField
 import mx.edu.utez.parkalert.ui.components.LocalMessenger
-import mx.edu.utez.parkalert.ui.components.PrimaryButton
 import mx.edu.utez.parkalert.ui.components.formatBilling
 import mx.edu.utez.parkalert.ui.components.formatRelativeTime
 import mx.edu.utez.parkalert.ui.theme.Blue100
@@ -70,15 +60,13 @@ import mx.edu.utez.parkalert.ui.theme.Slate400
 import mx.edu.utez.parkalert.ui.theme.Slate50
 import mx.edu.utez.parkalert.ui.theme.Slate500
 import mx.edu.utez.parkalert.ui.theme.Slate800
-import mx.edu.utez.parkalert.ui.theme.Slate900
 import mx.edu.utez.parkalert.ui.viewmodels.ReservationsViewModel
 
-/** "Mi Reserva": reservas activas, llegada/salida y datos del vehículo. */
+/** "Mi Reserva": reservas activas, llegada y salida. */
 @Composable
 fun ReservationsScreen(
     viewModel: ReservationsViewModel,
-    onGoToMap: () -> Unit,
-    onLogout: () -> Unit
+    onGoToMap: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showMessage = LocalMessenger.current
@@ -126,25 +114,6 @@ fun ReservationsScreen(
                     )
                 }
             }
-
-            VehicleCard(
-                initialModel = uiState.session.carModel,
-                initialPlate = uiState.session.carPlate,
-                isSaving = uiState.isSavingVehicle,
-                onSave = viewModel::updateVehicle
-            )
-
-            OutlinedButton(
-                onClick = onLogout,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Rose600),
-                border = BorderStroke(1.dp, Rose600.copy(alpha = 0.4f))
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Cerrar sesión (${uiState.session.name})", fontWeight = FontWeight.Bold)
-            }
         }
     }
 }
@@ -175,7 +144,7 @@ private fun EmptyReservations(onGoToMap: () -> Unit) {
             }
             Text("No tienes reservas activas", fontWeight = FontWeight.Bold, color = Slate800)
             Text(
-                "Explora el mapa para apartar un espacio en calle o cochera privada.",
+                "Explora el mapa para apartar un espacio en un estacionamiento.",
                 fontSize = 12.sp,
                 color = Slate500
             )
@@ -254,57 +223,6 @@ private fun ReservationCard(
                     ) { Text("Cancelar reserva", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                 }
             }
-        }
-    }
-}
-
-/** Tarjeta para actualizar el vehículo del cliente (UPDATE). */
-@Composable
-private fun VehicleCard(
-    initialModel: String,
-    initialPlate: String,
-    isSaving: Boolean,
-    onSave: (String, String) -> Unit
-) {
-    // Se reinicia cuando cambian los datos guardados en la sesión
-    var model by rememberSaveable(initialModel) { mutableStateOf(initialModel) }
-    var plate by rememberSaveable(initialPlate) { mutableStateOf(initialPlate) }
-
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Slate200),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Blue600, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("MI VEHÍCULO REGISTRADO", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Slate800)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppTextField(
-                    value = model,
-                    onValueChange = { model = it },
-                    label = "Modelo / Color",
-                    capitalization = KeyboardCapitalization.Words,
-                    modifier = Modifier.weight(1f)
-                )
-                AppTextField(
-                    value = plate,
-                    onValueChange = { plate = it.uppercase() },
-                    label = "Placas",
-                    capitalization = KeyboardCapitalization.Characters,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(2.dp))
-            PrimaryButton(
-                text = "Actualizar datos del vehículo",
-                onClick = { onSave(model, plate) },
-                containerColor = Slate900,
-                isLoading = isSaving
-            )
         }
     }
 }

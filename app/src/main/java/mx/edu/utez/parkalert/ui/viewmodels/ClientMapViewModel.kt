@@ -12,41 +12,38 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mx.edu.utez.parkalert.data.local.entity.Parking
-import mx.edu.utez.parkalert.data.local.entity.ParkingType
 import mx.edu.utez.parkalert.data.repository.GeoPoint
 import mx.edu.utez.parkalert.data.repository.LocationRepository
 import mx.edu.utez.parkalert.data.repository.ParkingRepository
-
-enum class ParkingFilter { ALL, GRATIS, PRIVADO }
+import mx.edu.utez.parkalert.data.repository.ReservationRepository
 
 enum class ViewMode { MAP, LIST }
 
 private data class MapControls(
-    val filter: ParkingFilter = ParkingFilter.ALL,
     val query: String = "",
     val viewMode: ViewMode = ViewMode.MAP,
     val selectedId: Long? = null,
     val location: GeoPoint? = null,
-    val isUsingGps: Boolean = false,
     val isRefreshing: Boolean = false,
     val movementDetected: Boolean = false,
     val errorMessage: String? = null,
-    val recenterRequest: Int = 0
+    val recenterRequest: Int = 0,
+    /** El usuario cerró la tarjeta inferior con la X. */
+    val cardDismissed: Boolean = false
 )
 
 data class ClientMapUiState(
     val parkings: List<Parking> = emptyList(),
-    val availableCount: Int = 0,
-    val filter: ParkingFilter = ParkingFilter.ALL,
     val query: String = "",
     val viewMode: ViewMode = ViewMode.MAP,
     val selected: Parking? = null,
     /** Lugar que el usuario tocó: solo entonces el mapa lleva la cámara hacia él. */
     val focusedId: Long? = null,
     val location: GeoPoint? = null,
-    val isUsingGps: Boolean = false,
     val isRefreshing: Boolean = false,
     val movementDetected: Boolean = false,
+    /** La tarjeta inferior está cerrada (se vuelve a abrir al tocar un lugar). */
+    val cardDismissed: Boolean = false,
     val errorMessage: String? = null,
     /** Cambia cada vez que se pide volver a centrar el mapa en el usuario. */
     val recenterRequest: Int = 0
@@ -54,39 +51,33 @@ data class ClientMapUiState(
 
 class ClientMapViewModel(
     private val parkingRepository: ParkingRepository,
-    private val locationRepository: LocationRepository
+    private val locationRepository: LocationRepository,
+    private val reservationRepository: ReservationRepository
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(MapControls())
 
     val uiState: StateFlow<ClientMapUiState> =
         combine(parkingRepository.observeAll(), controls) { all, c ->
-            val available = all.filter { it.isAvailable }
-            val visible = available.filter { parking ->
-                val matchesFilter = when (c.filter) {
-                    ParkingFilter.ALL -> true
-                    ParkingFilter.GRATIS -> parking.parkingType == ParkingType.CALLE
-                    ParkingFilter.PRIVADO -> parking.parkingType == ParkingType.PRIVADO
-                }
-                val query = c.query.trim()
-                val matchesQuery = query.isEmpty() ||
-                    parking.title.contains(query, ignoreCase = true) ||
-                    parking.reference.contains(query, ignoreCase = true)
-                matchesFilter && matchesQuery
+            val query = c.query.trim()
+            val visible = all.filter { parking ->
+                parking.isAvailable && (
+                    query.isEmpty() ||
+                        parking.title.contains(query, ignoreCase = true) ||
+                        parking.reference.contains(query, ignoreCase = true)
+                    )
             }
             ClientMapUiState(
                 parkings = visible,
-                availableCount = available.size,
-                filter = c.filter,
                 query = c.query,
                 viewMode = c.viewMode,
                 // Si no hay uno seleccionado se muestra el más cercano (como en el prototipo)
                 selected = visible.firstOrNull { it.id == c.selectedId } ?: visible.firstOrNull(),
                 focusedId = c.selectedId,
                 location = c.location,
-                isUsingGps = c.isUsingGps,
                 isRefreshing = c.isRefreshing,
                 movementDetected = c.movementDetected,
+                cardDismissed = c.cardDismissed,
                 errorMessage = c.errorMessage,
                 recenterRequest = c.recenterRequest
             )
@@ -109,7 +100,6 @@ class ClientMapViewModel(
             controls.update {
                 it.copy(
                     location = gps ?: it.location,
-                    isUsingGps = gps != null || it.isUsingGps,
                     selectedId = null,
                     recenterRequest = it.recenterRequest + 1
                 )
@@ -129,7 +119,7 @@ class ClientMapViewModel(
             locationRepository.locationUpdates()
                 .catch { /* GPS apagado o sin permiso: se queda la última ubicación */ }
                 .collect { point ->
-                    controls.update { it.copy(location = point, isUsingGps = true) }
+                    controls.update { it.copy(location = point) }
                     // Si se movió lo suficiente, se vuelven a pedir los lugares cercanos
                     val last = lastQueried
                     if (last == null || LocationRepository.distanceMeters(last, point) > REQUERY_DISTANCE_METERS) {
@@ -145,20 +135,32 @@ class ClientMapViewModel(
         locationJob = null
     }
 
-    fun setFilter(filter: ParkingFilter) = controls.update { it.copy(filter = filter, selectedId = null) }
-
-    fun setQuery(query: String) = controls.update { it.copy(query = query, selectedId = null) }
+    fun setQuery(query: String) = controls.update { it.copy(query = query, selectedId = null, cardDismissed = false) }
 
     fun toggleViewMode() = controls.update {
         it.copy(viewMode = if (it.viewMode == ViewMode.MAP) ViewMode.LIST else ViewMode.MAP)
     }
 
-    fun select(parking: Parking) = controls.update { it.copy(selectedId = parking.id) }
+    fun select(parking: Parking) = controls.update { it.copy(selectedId = parking.id, cardDismissed = false) }
+
+    /** Botón X de la tarjeta inferior: deja ver el mapa completo. */
+    fun dismissCard() = controls.update { it.copy(cardDismissed = true) }
 
     /** El acelerómetro detectó que el usuario bajó del auto y empezó a caminar. */
     fun onMovementDetected() = controls.update { it.copy(movementDetected = true) }
 
     fun dismissMovement() = controls.update { it.copy(movementDetected = false) }
+
+    /** "Liberar mi lugar": registra la salida del estacionamiento (DELETE /reservas/{id}, +1 cupo). */
+    fun releaseSpot(reservationId: Long) {
+        controls.update { it.copy(movementDetected = false) }
+        viewModelScope.launch {
+            val result = reservationRepository.release(reservationId)
+            controls.update {
+                it.copy(errorMessage = result.exceptionOrNull()?.message ?: "Salida registrada. Tu lugar quedó libre.")
+            }
+        }
+    }
 
     fun errorShown() = controls.update { it.copy(errorMessage = null) }
 
