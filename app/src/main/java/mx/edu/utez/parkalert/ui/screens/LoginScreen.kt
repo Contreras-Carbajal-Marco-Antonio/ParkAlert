@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -160,7 +161,7 @@ fun LoginScreen(
 
         Spacer(Modifier.height(4.dp))
         PrimaryButton(
-            text = "Iniciar sesión como ${if (isClient) "Cliente" else "Administrador"}",
+            text = "Iniciar sesión",
             onClick = { viewModel.login(email, password) },
             containerColor = if (isClient) Blue600 else Emerald600,
             isLoading = uiState.isLoading
@@ -178,58 +179,6 @@ fun LoginScreen(
             TextButton(onClick = onNavigateToRegister) {
                 Text("Crear cuenta nueva", fontWeight = FontWeight.Bold)
             }
-        }
-        Row(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .clip(RoundedCornerShape(50))
-                .background(Slate100)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(Emerald500)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text("Conectado a ParkAlert API", fontSize = 11.sp, color = Slate500)
-        }
-    }
-}
-
-@Composable
-private fun RoleCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    selected: Boolean,
-    accent: Color,
-    accentBackground: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = if (selected) accentBackground else Color.White),
-        border = BorderStroke(2.dp, if (selected) accent else Slate200)
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) accent else Slate100),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = if (selected) Color.White else Slate500, modifier = Modifier.size(18.dp))
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Slate900)
-            Text(subtitle, fontSize = 11.sp, color = Slate500, lineHeight = 13.sp)
         }
     }
 }
